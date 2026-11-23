@@ -34,6 +34,25 @@ at 1. They do not need to be contiguous in the mesh file. Throughout the configu
 file, the `"Attributes"` keyword is used to indicate which domain or boundary attributes
 are relevant to the material properties or boundary conditions being specified.
 
+## 2D models
+
+*Palace* solves a 2D mesh as a slab of that cross-section with out-of-plane depth `Lc`:
+the largest dimension of the mesh bounding box, unless
+[`config["Model"]["Lc"]`](../config/reference.md#config-model) is set. The log prints it
+as `Lc = ... m`. The outputs and the excitations are those of the whole slab, so:
+
+  - Capacitances (`terminal-C.csv`) and the `"C"` of a lumped port are proportional to
+    `Lc`. Inductances (`terminal-M.csv`) and the `"R"` and `"L"` of a lumped port are
+    inversely proportional to it. For example, `"R": 50.0` with `"Lc": 0.25` gives the
+    same S-parameters and energies as `"R": 12.5` with `"Lc": 1.0`.
+  - Frequencies, quality factors, S-parameters and energy participation ratios do not
+    depend on `Lc`, when the lumped port values are scaled with it.
+
+For values per unit length, divide capacitances by `Lc` in meters and multiply inductances
+by it, or set `config["Model"]["Lc"]` to `1 / config["Model"]["L0"]` (`1.0e6` for a mesh in
+μm) to make the depth 1 m. The inductance and capacitance per unit length from a
+[mode analysis](problem.md#Mode-analysis-problems) do not depend on `Lc`.
+
 ## Mesh refinement
 
 Refinement of the input mesh file can be performed using levels of global uniform refinement

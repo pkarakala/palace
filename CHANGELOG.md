@@ -77,6 +77,9 @@ See the [developer notes on schema versioning](https://awslabs.github.io/palace/
 
 #### Documentation
 
+  - Documented the out-of-plane depth `Lc` of 2D models, which outputs depend on it, and
+    how to get per-unit-length values.
+    [Issue 1224](https://github.com/awslabs/palace/issues/1224).
   - Added the microstrip patch antenna example and a PML section to the dipole antenna
     example, and described the PML in the boundary conditions guide.
     [PR 1048](https://github.com/awslabs/palace/pull/1048).
