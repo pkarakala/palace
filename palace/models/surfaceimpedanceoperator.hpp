@@ -4,15 +4,19 @@
 #ifndef PALACE_MODELS_SURFACE_IMPEDANCE_OPERATOR_HPP
 #define PALACE_MODELS_SURFACE_IMPEDANCE_OPERATOR_HPP
 
+#include <memory>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
 #include <mfem.hpp>
+#include "linalg/operator.hpp"
 #include "utils/configfile.hpp"
 
 namespace palace
 {
 
+class FiniteElementSpace;
+class GridFunction;
 class IoData;
 class MaterialOperator;
 class MaterialPropertyCoefficient;
@@ -36,6 +40,11 @@ private:
     std::unordered_map<int, double> attr_scaling;
   };
   std::vector<ImpedanceData> boundaries;
+
+  // Boundary mass operators with the coefficients Cs and 1/Ls, assembled on first use.
+  mutable std::unique_ptr<Operator> capacitor_op, inductor_op;
+  double GetSheetEnergy(const FiniteElementSpace &nd_fespace, const GridFunction &E,
+                        bool capacitive) const;
 
   void SetUpBoundaryProperties(const std::vector<config::ImpedanceData> &impedance,
                                const std::unordered_set<int> &split_attributes,
@@ -62,6 +71,13 @@ public:
   void AddStiffnessBdrCoefficients(double coeff, MaterialPropertyCoefficient &fb);
   void AddDampingBdrCoefficients(double coeff, MaterialPropertyCoefficient &fb);
   void AddMassBdrCoefficients(double coeff, MaterialPropertyCoefficient &fb);
+
+  // Time-averaged energies stored in the Cs and Ls of the boundaries for the field E:
+  // 1/4 ∫ Cs |E_t|² dS and 1/4 ∫ |E_t|² / (ω² Ls) dS for peak phasors.
+  double GetCapacitorEnergy(const FiniteElementSpace &nd_fespace,
+                            const GridFunction &E) const;
+  double GetInductorEnergy(const FiniteElementSpace &nd_fespace, const GridFunction &E,
+                           double omega) const;
 };
 
 }  // namespace palace

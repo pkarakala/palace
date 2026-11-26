@@ -3,9 +3,18 @@
 
 #include "surfaceimpedanceoperator.hpp"
 
+#include <algorithm>
+
+#include "fem/bilinearform.hpp"
+#include "fem/coefficient.hpp"
+#include "fem/fespace.hpp"
+#include "fem/gridfunction.hpp"
+#include "fem/integrator.hpp"
+#include "linalg/vector.hpp"
 #include "models/boundaryattributes.hpp"
 #include "models/materialoperator.hpp"
 #include "utils/communication.hpp"
+#include "utils/constants.hpp"
 #include "utils/geodata.hpp"
 #include "utils/iodata.hpp"
 #include "utils/prettyprint.hpp"
@@ -206,6 +215,74 @@ void SurfaceImpedanceOperator::AddMassBdrCoefficients(double coeff,
       }
     }
   }
+}
+
+double SurfaceImpedanceOperator::GetSheetEnergy(const FiniteElementSpace &nd_fespace,
+                                                const GridFunction &E,
+                                                bool capacitive) const
+{
+  MFEM_VERIFY(E.ParFESpace() == &nd_fespace.Get(),
+              "Impedance boundary energy requires a field on the given ND space!");
+  // The boundaries are the same on every process, so all of them return here or none.
+  if (std::none_of(boundaries.begin(), boundaries.end(), [capacitive](const auto &bdr)
+                   { return std::abs(capacitive ? bdr.Cs : bdr.Ls) > 0.0; }))
+  {
+    return 0.0;
+  }
+  auto &op = capacitive ? capacitor_op : inductor_op;
+  if (!op)
+  {
+    // Same coefficients as AddMassBdrCoefficients and AddStiffnessBdrCoefficients.
+    MaterialPropertyCoefficient fb(mat_op.MaxCeedBdrAttribute());
+    for (const auto &bdr : boundaries)
+    {
+      const double value = capacitive ? bdr.Cs : bdr.Ls;
+      if (std::abs(value) > 0.0)
+      {
+        for (auto attr : bdr.attr_list)
+        {
+          const double s = bdr.attr_scaling.at(attr);
+          fb.AddMaterialProperty(mat_op.GetCeedBdrAttributes(attr),
+                                 capacitive ? value / s : 1.0 / (value * s));
+        }
+      }
+    }
+    BilinearForm m(nd_fespace);
+    m.SkipZeroCoefficientElements();
+    if (!fb.empty())  // Empty on a process without such boundary elements
+    {
+      m.AddBoundaryIntegrator<VectorFEMassIntegrator>(fb);
+    }
+    op = m.PartialAssemble();
+  }
+  Vector ME(op->Height());
+  ME.UseDevice(true);
+  op->Mult(E.Real(), ME);
+  double dot = linalg::LocalDot(E.Real(), ME);
+  if (E.HasImag())
+  {
+    op->Mult(E.Imag(), ME);
+    dot += linalg::LocalDot(E.Imag(), ME);
+  }
+  Mpi::GlobalSum(1, &dot, E.GetComm());
+  return 0.5 * electromagnetics::TimeAverageWeight(E.HasImag()) * dot;
+}
+
+double SurfaceImpedanceOperator::GetCapacitorEnergy(const FiniteElementSpace &nd_fespace,
+                                                    const GridFunction &E) const
+{
+  return GetSheetEnergy(nd_fespace, E, true);
+}
+
+double SurfaceImpedanceOperator::GetInductorEnergy(const FiniteElementSpace &nd_fespace,
+                                                   const GridFunction &E,
+                                                   double omega) const
+{
+  if (omega == 0.0)
+  {
+    return 0.0;
+  }
+  return GetSheetEnergy(nd_fespace, E, false) / (omega * omega);
 }
 
 }  // namespace palace

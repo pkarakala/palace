@@ -1896,6 +1896,13 @@ void PostOperator<solver_t>::MeasureLumpedPorts(
         measurement_cache.lumped_port_capacitor_energy += vi.capacitor_energy;
       }
     }
+
+    // Energy stored in the Cs and Ls of impedance boundaries.
+    const auto &surf_z_op = fem_op->GetSurfaceTerms().GetSurfaceImpedanceOp();
+    measurement_cache.lumped_port_capacitor_energy +=
+        surf_z_op.GetCapacitorEnergy(fem_op->GetNDSpace(), *E);
+    measurement_cache.lumped_port_inductor_energy += surf_z_op.GetInductorEnergy(
+        fem_op->GetNDSpace(), *E, std::abs(measurement_cache.freq));
   }
   else if constexpr (solver_t == ProblemType::TRANSIENT)
   {

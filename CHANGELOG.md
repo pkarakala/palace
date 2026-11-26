@@ -53,6 +53,10 @@ See the [developer notes on schema versioning](https://awslabs.github.io/palace/
 
 #### Bug Fixes
 
+  - `E_cap` and `E_ind` in `domain-E.csv` now include the energy of the `"Cs"` and `"Ls"`
+    of `"Impedance"` boundaries, as they do for a lumped port with the same values. The
+    interface participations, EPR and port coupling rates are normalized by this energy.
+    [Issue 1103](https://github.com/awslabs/palace/issues/1103).
   - Fixed the S-parameters of Floquet ports in `port-floquet-S.csv` for the excitation of a
     wave port with a nonzero `"Offset"`, which lacked the de-embedding factor
     exp(i kₙ d) of the excited wave port: their phase was off by kₙ d, and for a lossy wave
